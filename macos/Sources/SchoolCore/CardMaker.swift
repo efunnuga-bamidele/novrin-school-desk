@@ -81,6 +81,7 @@ public enum CardMaker {
                 if let g = m.step { rows.append(["Grade", g.grade + (g.remark.isEmpty ? "" : ", " + g.remark)]) }
                 if f.positions { let q = b.position(pupil); rows.append(["Position in class", q.place.map { "\(Numbers.ordinal($0)) of \(q.of)" } ?? "none, because the results are not complete"]) }
                 out.append(.facts(rows))
+                if m.exact != nil { notes.append("The overall average is counted from the exact results of the subjects, not from the rounded ones above, and rounded once.") }
                 if !m.isFull {
                     let half = " is incomplete", part = m.gaps.filter { $0.hasSuffix(half) }.map { String($0.dropLast(half.count)) }, rest = m.gaps.filter { !$0.hasSuffix(half) }
                     gap(m.exact == nil ? "–" : Say.star, ((part.isEmpty ? [] : ["incomplete in " + part.joined(separator: ", ")]) + rest).joined(separator: "; "), "Overall average")

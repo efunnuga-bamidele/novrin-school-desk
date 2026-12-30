@@ -55,13 +55,16 @@ public struct Exact: Sendable {
     }
     /// For the explanation: the fraction itself when it is short, and always its beginning as a decimal number, cut and not rounded.
     public var words: String {
+        if case .small(let n, let d) = value, d > 1, d < 1_000_000, n < 100_000_000 { return "\(n)⁄\(d) = \(decimal)" }
+        return decimal
+    }
+    /// Its beginning as a decimal number, cut and not rounded, with … when it goes on.
+    public var decimal: String {
         let six = floor(times: 1_000_000, plusOne: false, over: 1), rest = Day.pad(six % 1_000_000, 6)
         let isWhole = Exact(six, 1_000_000) == self
         var f = rest
         if isWhole { while f.last == "0" { f.removeLast() } }
-        let decimal = String(six / 1_000_000) + (f.isEmpty ? "" : "." + f) + (isWhole ? "" : "…")
-        if case .small(let n, let d) = value, d > 1, d < 1_000_000, n < 100_000_000 { return "\(n)⁄\(d) = \(decimal)" }
-        return decimal
+        return String(six / 1_000_000) + (f.isEmpty ? "" : "." + f) + (isWhole ? "" : "…")
     }
 }
 extension Exact: Equatable {}
