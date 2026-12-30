@@ -13,7 +13,7 @@ struct AttendancePage: View {
                     Button("‹") { step(-1) }.accessibilityLabel("Day before")
                     DayLine("Day", Binding { model.day } set: { model.dayChosen = $0 }).environment(\.skin, .dark)
                     Button("›") { step(1) }.accessibilityLabel("Day after")
-                    Button("Today") { model.dayChosen = nil }
+                    Button("Today") { model.newDay(now: true); model.dayChosen = nil }
                 }
                 .buttonStyle(.chip)
             }

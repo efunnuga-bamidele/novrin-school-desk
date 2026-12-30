@@ -132,7 +132,7 @@ public final class Keeper: @unchecked Sendable {
     }
 
     /// Sets, changes or ends (nil) the password. The file first, then the older copies. Gives back the names of those that could not be written anew.
-    public func protect(_ password: String?, _ d: Document, revision: Int) throws -> [String] {
+    public func protect(_ password: String?, _ d: Document, revision: Int) throws -> (left: [String], saved: Saved) {
         try turn.withLock {
             // `save` would leave out an older state, and with it the password
             if let last = lastRevision, revision < last { throw Refusal("The data changed just now. Try again.") }
@@ -141,11 +141,14 @@ public final class Keeper: @unchecked Sendable {
             // The state before is of the old kind; it is not kept once more
             let stamp = lastCopy
             lastCopy = now()
-            do { _ = try save(d, revision: revision) } catch { (lock, lastCopy) = (old, stamp); throw error }
+            let saved: Saved
+            do { saved = try save(d, revision: revision) } catch { (lock, lastCopy) = (old, stamp); throw error }
             lastCopy = stamp
-            return again(old)
+            return (again(old), saved)
         }
     }
+    /// Waits for what is being written on another thread.
+    public func finishWriting() { turn.withLock {} }
     /// Older copies that are still open to read, though the file has a password: after a crash in the middle.
     public func finishProtecting() -> [String] { turn.withLock { lock == nil ? [] : again(nil, onlyPlain: true) } }
     /// With a password, nothing is put beside the file that everybody can read.

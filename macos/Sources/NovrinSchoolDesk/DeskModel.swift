@@ -98,6 +98,14 @@ struct World {
     /// The table with an entry that is being typed. It takes the entry, or says why not and lets it go.
     @ObservationIgnored weak var typing: BoardBody?
     func endTyping() { typing?.finishTyping() }
+    /// Before quitting. False when an entry was refused or waits for a reason: that must be seen first.
+    func mayLeave() -> Bool {
+        let before = (messages.count, sheet?.id)
+        endTyping()
+        return messages.count == before.0 && sheet?.id == before.1
+    }
+    /// What quitting now would lose.
+    var lossOnQuit: String? { if let loss { return loss }; if case .correct = sheet { return "The correction is not made yet" }; return nil }
     @ObservationIgnored var printTable: ((PrintedTable) -> Void)?
 
     @ObservationIgnored private var savedRevision = 0
@@ -111,12 +119,22 @@ struct World {
     @ObservationIgnored private var clashesKept: (revision: Int, plan: ID, all: [Clash])?
 
     init(keeper: Keeper, world: World = World()) {
-        (self.keeper, self.world) = (keeper, world)
+        (self.keeper, self.world, today) = (keeper, world, Day(world.now(), in: world.zone()))
         load()
     }
     var document: Document { editor.document }
     var comma: Bool { document.settings.comma }
-    var today: Day { Day(world.now(), in: world.zone()) }
+    /// Kept, so that the pages follow it: an entry always goes to the day that is shown.
+    private(set) var today: Day
+    /// Midnight has passed. While somebody works, the day does not change under their hands; it does with the first pause, or with `now`. True when it changed.
+    @discardableResult func newDay(now: Bool = false) -> Bool {
+        let d = Day(world.now(), in: world.zone())
+        guard d != today, now || isCovered || ContinuousClock.now - lastUse >= .seconds(60) else { return false }
+        endTyping()
+        today = d
+        if section == .attendance, dayChosen == nil, isOpen { say("It is a new day: \(d.long).") }
+        return true
+    }
     var moment: Int { Int(world.now().timeIntervalSince1970) }
     func day(at: Int) -> Day { Day(Date(timeIntervalSince1970: Double(at)), in: world.zone()) }
 
@@ -189,6 +207,7 @@ struct World {
         let k = keeper
         if isCovered, !isLocked {
             guard (try? await apart({ k.fits(password) })) == true else { return "This is not the password." }
+            newDay(now: true)
             isCovered = false
             used()
             return nil
@@ -210,6 +229,7 @@ struct World {
     /// Somebody is at the window.
     func used() { lastUse = .now }
     func tick() {
+        newDay()
         let after = document.settings.coverAfter
         if isProtected, !isCovered, after > 0, ContinuousClock.now - lastUse >= .seconds(after * 60) { cover() }
     }
@@ -227,11 +247,10 @@ struct World {
         // With a password, the time before is not kept without one
         e.forget()
         let d = e.document, r = e.revision
-        let left = try await apart { try k.protect(new, d, revision: r) }
+        let (left, saved) = try await apart { try k.protect(new, d, revision: r) }
         // What was changed in the meantime stays, and is saved soon
         editor.forget()
-        savedRevision = max(savedRevision, r)
-        saveProblem = nil
+        take(saved, r)
         isProtected = k.isProtected
         copies = k.copies()
         if !isSaved { saveSoon() }
@@ -366,9 +385,12 @@ struct World {
     }
     func undo() {
         if let t = typing, t.isTyping { t.cancelTyping(); return }
+        takeBack()
+    }
+    private func takeBack() {
         if let t = edit({ $0.undo() }) ?? nil { say("Undone: \(t)") }
     }
-    func redo() { if let t = edit({ $0.redo() }) ?? nil { say("Done again: \(t)") } }
+    func redo() { endTyping(); if let t = edit({ $0.redo() }) ?? nil { say("Done again: \(t)") } }
     func addExample() {
         let e = Sample.document()
         if attempt("The invented school is here", { try $0.replaceAll(with: e) }) { (yearID, termID, klassID, filterID) = (0, 0, 0, 0) }
@@ -399,7 +421,9 @@ struct World {
         guard after != before else { say(text); return }
         say(text, button: "Undo") { [weak self] in
             guard let self else { return }
-            if editor.revision == after { undo() } else { say("Something else has changed since. Use Undo in the menu Edit, step by step.") }
+            // Something half typed is taken first, and counts as a later step
+            endTyping()
+            if editor.revision == after { takeBack() } else { say("Something else has changed since. Use Undo in the menu Edit, step by step.") }
         }
     }
     func hideToast() { toast = nil }

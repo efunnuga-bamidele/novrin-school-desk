@@ -122,7 +122,7 @@ private final class BoardNames: NSView {
         let n = Int((convert(e.locationInWindow, from: nil).y + offset) / Size.row)
         guard main.isCurrent, main.board.rows.indices.contains(n) else { return }
         main.finishTyping()
-        if main.board.rows.indices.contains(n) { main.board.choose?(main.board.rows[n].id) }
+        if !main.isAsked, main.board.rows.indices.contains(n) { main.board.choose?(main.board.rows[n].id) }
     }
 }
 /// What stands over the columns.
@@ -147,8 +147,7 @@ private final class BoardHeads: NSView {
         let x = convert(e.locationInWindow, from: nil).x + offset
         guard main.isCurrent, let n = main.column(at: x), main.board.columns[n].headWords != nil else { return }
         let id = main.board.columns[n].id
-        main.finishTyping()
-        main.board.head?(id)
+        main.press(head: id)
     }
 }
 
@@ -164,7 +163,9 @@ final class BoardBody: NSView {
     var isTyping: Bool { entry != nil }
     /// The page it was made for. While that page fades away, its table must not take what is meant for the next one.
     private let page: Section
-    var isCurrent: Bool { model.section == page }
+    var isCurrent: Bool { model.section == page && model.isOpen }
+    /// The entry before was taken and put up a question of its own: nothing else opens then.
+    fileprivate var isAsked: Bool { model.sheet != nil }
     init(_ m: DeskModel) { model = m; page = m.section; super.init(frame: .zero) }
     required init?(coder: NSCoder) { fatalError("not from a file") }
     override var isFlipped: Bool { true }
@@ -267,6 +268,7 @@ final class BoardBody: NSView {
         refresh()
         if let why = e.take(e.row, e.column, e.text) { model.messages.append("“\(e.text)” was not entered. \(why)") }
     }
+    fileprivate func press(head id: ID) { guard isCurrent else { return }; finishTyping(); if !isAsked { board.head?(id) } }
     func cancelTyping() { entry = nil; refresh() }
     private func put(_ text: String) -> Bool {
         guard let a = at, !board.cell(board.rows[a.row].id, board.columns[a.column].id).isFixed else { NSSound.beep(); return false }
@@ -318,14 +320,14 @@ final class BoardBody: NSView {
     }
     override func mouseDown(with e: NSEvent) {
         guard isCurrent, let p = place(e) else { return }
-        guard take() else { return }
+        guard take(), !isAsked else { return }
         window?.makeFirstResponder(self)
         guard board.rows.indices.contains(p.0), board.columns.indices.contains(p.1) else { return }
         go(p.0, p.1)
         if board.columns[p.1].kind == .fixed { board.click?(board.rows[p.0].id, board.columns[p.1].id) }
     }
     override func menu(for e: NSEvent) -> NSMenu? {
-        guard isCurrent, let p = place(e), take(), board.rows.indices.contains(p.0) else { return nil }
+        guard isCurrent, let p = place(e), take(), !isAsked, board.rows.indices.contains(p.0) else { return nil }
         go(p.0, p.1)
         guard !board.cell(board.rows[p.0].id, board.columns[p.1].id).isFixed, let all = board.menu?(board.rows[p.0].id, board.columns[p.1].id), !all.isEmpty else { return nil }
         let m = NSMenu()
@@ -344,7 +346,7 @@ final class BoardBody: NSView {
         cellsFor = key
         cells = board.columns.enumerated().compactMap { n, c in
             guard let w = c.headWords else { return nil }
-            let e = BoardCell { [weak self] in if self?.isCurrent == true { self?.board.head?(c.id) } }
+            let e = BoardCell { [weak self] in self?.press(head: c.id) }
             e.setAccessibilityLabel(w)
             e.setAccessibilityFrameInParentSpace(.zero)
             return e
@@ -355,7 +357,7 @@ final class BoardBody: NSView {
                 for (n, c) in board.columns.enumerated() {
                     let x = board.cell(row.id, c.id)
                     let e = BoardCell { [weak self] in
-                        guard let self, self.isCurrent, self.take() else { return }
+                        guard let self, self.isCurrent, self.take(), !self.isAsked else { return }
                         self.window?.makeFirstResponder(self)
                         self.go(r, n)
                         if c.kind == .fixed { self.board.click?(row.id, c.id) }

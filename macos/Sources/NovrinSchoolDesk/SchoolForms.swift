@@ -186,7 +186,7 @@ struct YearForm: View {
                 HStack(spacing: 8) {
                     TextLine("Name of term \(n + 1)", term(n, \.name, ""))
                     DayLine("Term \(n + 1) from", term(n, \.from, y.from)); DayLine("Term \(n + 1) to", term(n, \.to, y.to))
-                    if y.terms.indices.contains(n), y.terms[n].isClosed { Image(systemName: "lock.fill").foregroundStyle(Tone.inkSecondary).frame(width: 24).help("Closed").accessibilityLabel("Closed") } else { IconButton("Remove term \(n + 1)", "trash") { y.terms.remove(at: n) } }
+                    if y.terms.indices.contains(n), y.terms[n].isClosed { Image(systemName: "lock.fill").foregroundStyle(Tone.inkSecondary).frame(width: 24).help("Closed").accessibilityLabel("Closed") } else { IconButton("Remove term \(n + 1)", "trash") { settled { if y.terms.indices.contains(n) { y.terms.remove(at: n) } } } }
                 }
             }
             Button("Add a Term") { let from = min(y.terms.last?.to.adding(days: 1) ?? y.from, y.to); y.terms.append(Term(name: "Term \(y.terms.count + 1)", from: from, to: y.to)) }.buttonStyle(PaperButton())
@@ -195,12 +195,14 @@ struct YearForm: View {
                 HStack(spacing: 8) {
                     TextLine("Name of holiday \(n + 1)", holiday(n, \.name, ""))
                     DayLine("Holiday \(n + 1) from", holiday(n, \.from, y.from)); DayLine("Holiday \(n + 1) to", holiday(n, \.to, y.to))
-                    IconButton("Remove holiday \(n + 1)", "trash") { y.holidays.remove(at: n) }
+                    IconButton("Remove holiday \(n + 1)", "trash") { settled { if y.holidays.indices.contains(n) { y.holidays.remove(at: n) } } }
                 }
             }
             Button("Add Holidays") { let day = min(max(model.today, y.from), y.to); y.holidays.append(Holiday(name: "Holiday", from: day, to: day)) }.buttonStyle(PaperButton())
         }
     }
+    /// A day that is still being typed belongs to its own line, before the lines move up.
+    private func settled(_ go: @escaping @MainActor () -> Void) { NSApp.keyWindow?.makeFirstResponder(nil); DispatchQueue.main.async { go() } }
     private func term<V>(_ n: Int, _ k: WritableKeyPath<Term, V>, _ none: V) -> Binding<V> { Binding { y.terms.indices.contains(n) ? y.terms[n][keyPath: k] : none } set: { if y.terms.indices.contains(n) { y.terms[n][keyPath: k] = $0 } } }
     private func holiday<V>(_ n: Int, _ k: WritableKeyPath<Holiday, V>, _ none: V) -> Binding<V> { Binding { y.holidays.indices.contains(n) ? y.holidays[n][keyPath: k] : none } set: { if y.holidays.indices.contains(n) { y.holidays[n][keyPath: k] = $0 } } }
 }
@@ -419,6 +421,7 @@ struct PromoteForm: View {
         let d = model.document, all = all, some = all.filter { !not.contains($0.id) }
         let classes = d.years.sorted { $0.from > $1.from }.flatMap { y in d.classes(of: y.id).filter { $0.id != k.id }.map { ($0.id, "\($0.name), \(y.name)") } }
         Form(model: model, title: "Move pupils of \(k.name)", button: some.count == 1 ? "Move 1 Pupil" : "Move \(some.count) Pupils", isReady: { to != 0 && !some.isEmpty }, go: {
+            guard self.all.map(\.id) == all.map(\.id) else { throw Refusal("With the new day the list is another one. Look at it, then press the button again.") }
             try model.edit { try $0.change("Move Pupils") { d in for p in some { try d.move(p.id, to: to, from: day) } } }
             return "\(Numbers.count(some.count, "pupil")) moved"
         }) {

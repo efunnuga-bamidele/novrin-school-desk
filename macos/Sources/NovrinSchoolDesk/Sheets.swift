@@ -44,6 +44,7 @@ struct SheetView: View {
             }
         }
         .padding(22).background(Tone.paper).foregroundStyle(Tone.ink)
+        .disabled(model.isCovered)
         .overlay { if model.isCovered { CoverView(model: model) } }
         .environment(model).environment(\.skin, .light).environment(\.colorScheme, .light).environment(\.palette, model.section.palette).tint(model.section.palette.main)
     }
@@ -101,7 +102,7 @@ struct Reading<Content: View>: View {
             ScrollView { VStack(alignment: .leading, spacing: 12) { content }.frame(width: width - 18, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: height)
             HStack { Spacer(); Button("Done") { model.sheet = nil }.buttonStyle(MainButton()).keyboardShortcut(.defaultAction) }
         }
-        .frame(width: width).onExitCommand { model.sheet = nil }
+        .frame(width: width).onExitCommand { if !model.isCovered { model.sheet = nil } }
     }
 }
 struct Switch: View {

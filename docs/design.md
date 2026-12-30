@@ -80,7 +80,7 @@ Ready countings and scales have "(example)" in their names. Schools differ; they
 
 A register belongs to a class and a day, or to one lesson (period, course). It is there only once somebody has taken it. It names every pupil it is about, so a child that joins later is not counted as present on earlier days. States: present, late, absent with or without a reason. Only an absence has a reason. A reason is excused or not; absent without a reason is not excused.
 
-Totals count registers with an entry of the pupil in the days of the term, in all classes of the year. Days and lessons are counted apart. Late counts as present too. A register must lie in a term.
+Totals count registers with an entry of the pupil in the days of the term, in all classes of the year. Days and lessons are counted apart. Late counts as present too. A register must lie in a term. When midnight passes, the page goes to the new day with the first pause of a minute, says so, and an entry always goes to the day that is shown.
 
 ## 5. Timetable
 
@@ -152,7 +152,7 @@ Without a password the app says plainly that the file is not encrypted.
 
 **Safe copy**: the same bytes as the file, wherever the user wants. Bringing one back can be undone.
 
-Every change is checked as a whole before it counts, and can be undone (200 steps, until the app quits).
+Quitting stops when something typed was refused or still waits for a reason. Every change is checked as a whole before it counts, and can be undone (200 steps, until the app quits).
 
 ## 9. Files from others
 

@@ -102,7 +102,7 @@ final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1
         _ = k.load(); var d = sample
         for n in 0..<3 { clock.now += 7200; d.school.name = "N\(n)"; _ = try k.save(d, revision: n) }
         #expect(k.copies().count == 2)
-        let loose = try k.protect("a long secret 12", d, revision: 5)
+        let loose = try k.protect("a long secret 12", d, revision: 5).left
         #expect(loose.isEmpty)
         // Nothing on the disk can be read any more
         for n in names() where n.hasSuffix(Keeper.ending) { #expect(Lock.isProtected(try Data(contentsOf: folder.url.appendingPathComponent(n)))) }
@@ -115,11 +115,11 @@ final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1
         #expect(j.unlock("a long secret 12") == .document(d))
         #expect(try j.read(j.copies()[0].url).school.name == "N1")
         // Another password: older copies open with the new one
-        #expect(try j.protect("quite another 34", d, revision: 10).isEmpty)
+        #expect(try j.protect("quite another 34", d, revision: 10).left.isEmpty)
         let i = keeper()
         #expect(i.unlock("quite another 34") == .document(d) && (try? i.read(i.copies()[0].url))?.school.name == "N1")
         // And without
-        #expect(try i.protect(nil, d, revision: 11).isEmpty && keeper().load() == .document(d))
+        #expect(try i.protect(nil, d, revision: 11).left.isEmpty && keeper().load() == .document(d))
         for n in names() where n.hasSuffix(Keeper.ending) { #expect(!Lock.isProtected(try Data(contentsOf: folder.url.appendingPathComponent(n)))) }
     }
     /// Files that were kept beside the data are shut by the password too, also damaged ones, and come back as they were.
@@ -140,7 +140,7 @@ final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1
         // An older state would be left out, and the password with it
         #expect(throws: Refusal.self) { try k.protect("a long secret 12", sample, revision: 1) }
         #expect(!k.isProtected)
-        #expect(try k.protect("a long secret 12", sample, revision: 3).isEmpty)
+        #expect(try k.protect("a long secret 12", sample, revision: 3).left.isEmpty)
         #expect(try open().isEmpty)
         // Another program writes an open file over it
         try theirs.write(to: k.file)
@@ -148,7 +148,7 @@ final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1
         _ = try k.save(sample, revision: 4)
         #expect(try open().isEmpty)
         #expect(try k.read(kept).school.name == "Secret elsewhere")
-        #expect(try k.protect(nil, sample, revision: 5).isEmpty)
+        #expect(try k.protect(nil, sample, revision: 5).left.isEmpty)
         #expect(try Data(contentsOf: kept) == theirs && Data(contentsOf: damaged) == broken)
     }
     @Test func pipesAndFolders() throws {

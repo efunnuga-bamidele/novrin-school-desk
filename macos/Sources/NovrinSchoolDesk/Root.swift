@@ -31,6 +31,7 @@ struct RootView: View {
                 .frame(maxHeight: .infinity)
             }
         }
+        .disabled(model.isLocked || model.isCovered)
         .overlay(alignment: .bottom) { ToastView(model: model) }
         .overlay { if model.isLocked || model.isCovered { CoverView(model: model, files: files) } }
         .environment(model).environment(\.skin, model.isLight ? .light : .dark)

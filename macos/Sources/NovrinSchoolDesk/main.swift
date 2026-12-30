@@ -52,7 +52,16 @@ import SwiftUI
         let cover: @Sendable (Notification) -> Void = { _ in MainActor.assumeIsolated { m.cover() } }
         for n in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] { NSWorkspace.shared.notificationCenter.addObserver(forName: n, object: nil, queue: .main, using: cover) }
         for n in ["com.apple.screenIsLocked", "com.apple.screensaver.didstart"] { DistributedNotificationCenter.default().addObserver(forName: .init(n), object: nil, queue: .main, using: cover) }
-        keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { e in MainActor.assumeIsolated { m.used() }; return e }
+        keys = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown, .scrollWheel]) { e in
+            let isScroll = e.type == .scrollWheel
+            // The first key after midnight was meant for a table that shows something else now
+            let isLost = MainActor.assumeIsolated {
+                let isNew = m.newDay() && m.isOpen && m.sheet == nil && !isScroll && [.attendance, .marks, .homework].contains(m.section)
+                m.used()
+                return isNew
+            }
+            return isLost ? nil : e
+        }
         // Also while a panel is open
         RunLoop.main.add(Timer(timeInterval: 5, repeats: true) { _ in MainActor.assumeIsolated { m.tick() } }, forMode: .common)
         #if DEBUG
@@ -66,8 +75,8 @@ import SwiftUI
     func windowWillBeginSheet(_ n: Notification) { Task { window.attachedSheet?.preventsApplicationTerminationWhenModal = false } }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        model.endTyping()
-        if model.sheet != nil, let loss = model.loss {
+        guard model.mayLeave() else { window.makeKeyAndOrderFront(nil); return .terminateCancel }
+        if model.sheet != nil, let loss = model.lossOnQuit {
             let a = NSAlert()
             (a.messageText, a.informativeText) = (loss, "If you quit now, it is lost.")
             for t in ["Do Not Quit", "Quit Without It"] { a.addButton(withTitle: t) }
@@ -83,8 +92,12 @@ import SwiftUI
             default: return .terminateNow
             }
         }
+        // A password that is just being set is set everywhere
+        model.keeper.finishWriting()
         return .terminateNow
     }
+    /// The last window ends the app, so it asks the same first.
+    func windowShouldClose(_ sender: NSWindow) -> Bool { model.mayLeave() }
     func applicationWillTerminate(_ notification: Notification) {
         #if DEBUG
         Demo.cleanUp()
@@ -100,7 +113,7 @@ import SwiftUI
         }
         let m = model, f = files
         /// Not behind a question, not behind the cover, and not while nothing can be opened. What is being typed in a table is taken first.
-        func when(_ go: @escaping @MainActor () -> Void) -> @MainActor () -> Void { { if m.isOpen, m.sheet == nil { m.endTyping(); if m.sheet == nil { go() } } } }
+        func when(_ go: @escaping @MainActor () -> Void) -> @MainActor () -> Void { { if m.isOpen, m.sheet == nil { m.newDay(now: true); m.endTyping(); if m.sheet == nil { go() } } } }
         let file = holder("File", [
             ActionItem("Read a List of Pupils…", key: "l", run: when { f.pickList() }), .separator(),
             ActionItem("Save a Safe Copy…", key: "s", run: when { f.saveCopy() }),

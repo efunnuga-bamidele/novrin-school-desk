@@ -139,6 +139,7 @@ import UniformTypeIdentifiers
 
     /// The cards of the chosen class, or of the chosen pupil. Drawn beside the window.
     func cards(whole: Bool) async -> (data: Data, name: String)? {
+        model.newDay(now: true)
         model.endTyping()
         guard model.sheet == nil, let k = model.klass, let t = model.term, let c = model.card else { return nil }
         let d = model.document, today = model.today, zone = model.world.zone(), one = model.pupilID
@@ -192,10 +193,13 @@ import UniformTypeIdentifiers
             return PrintedTable(heading: "Attendance: \(k.name)", sub: sub, rows: [["Pupil", "Days", "Present", "Late", "Excused", "Not excused", "Lessons", "Present", "Late", "Excused", "Not excused"]] + b.roll(k.id).map { p in let a = b.attendance(p.id); return [p.name(lastFirst: b.frame.lastFirst)] + t(a.days) + t(a.lessons) }, isWide: true)
         case .homework:
             guard let k = model.klass, let c = model.course, let t = model.term else { return nil }
-            let all = c.homework.filter { $0.due >= t.from && $0.set <= t.to }.sorted { ($0.due.number, $0.id) < ($1.due.number, $1.id) }.suffix(12)
+            let every = c.homework.filter { $0.due >= t.from && $0.set <= t.to }.sorted { ($0.due.number, $0.id) < ($1.due.number, $1.id) }, all = every.suffix(12)
+            var pupils = d.pupils(of: k.id, t.from, t.to)
+            // Whoever left and has an entry is on the paper too
+            pupils += Names.sorted(Set(all.flatMap { $0.done.all.map { ID($0.pupil) } }).subtracting(pupils.map(\.id)).compactMap { d.pupils[id: $0] })
             guard !all.isEmpty else { return nil }
             func w(_ h: HandIn?) -> String { switch h { case .yes: "In"; case .late: "Late"; case .no: "Not in"; case .excused: "Excused"; case nil: "–" } }
-            return PrintedTable(heading: "Homework: \(d.title(c))", sub: sub, rows: [["Pupil"] + all.map { "\($0.title), \($0.due.short)" }] + d.pupils(of: k.id, t.from, t.to).map { p in [d.name(p)] + all.map { w($0.done[p.id]) } }, isWide: all.count > 4)
+            return PrintedTable(heading: "Homework: \(d.title(c))", sub: sub + (every.count > all.count ? " · the latest \(all.count) of \(every.count)" : ""), rows: [["Pupil"] + all.map { "\($0.title), \($0.due.short)" }] + pupils.map { p in [d.name(p)] + all.map { w($0.done[p.id]) } }, isWide: all.count > 4)
         case .classes:
             guard let k = model.klass, let y = model.year else { return nil }
             let day = min(max(model.today, y.from), y.to)
