@@ -26,6 +26,9 @@ public enum CardMaker {
         func day(_ at: Int) -> String { Day(Date(timeIntervalSince1970: Double(at)), in: zone).long }
         func subject(_ r: Result) -> String { (f.subjects[id: r.subject]?.name ?? "?") + (r.klass == k.id ? "" : " (\(f.classes[id: r.klass]?.name ?? "?"))") }
         var out: [CardPage.Element] = [], notes: [String] = []
+        // The same gap in many subjects is said once
+        var gaps: [(sign: String, what: String, who: [String])] = []
+        func gap(_ sign: String, _ what: String, _ who: String) { if let n = gaps.firstIndex(where: { $0.sign == sign && $0.what == what }) { if !gaps[n].who.contains(who) { gaps[n].who.append(who) } } else { gaps.append((sign, what, [who])) } }
         for x in card.blocks {
             switch x.kind {
             case .head: out.append(.head(name: d.school.name, address: d.school.address, contact: d.school.contact, logo: d.school.logo))
@@ -60,15 +63,15 @@ public enum CardMaker {
                     row.append(r.rounded.map { Say.percent($0, s, comma: comma) + (r.isFull ? "" : Say.star) } ?? (r.trouble == nil ? "–" : "?"))
                     if has.contains(.grade) { row.append(r.step?.grade ?? "") }
                     if has.contains(.words) { row.append(r.step?.remark ?? "") }
-                    if has.contains(.classAverage) { row.append(b.classAverage(k.id, subject: r.subject).map { Say.percent($0, s, comma: comma) } ?? "–") }
+                    if has.contains(.classAverage) { let a = b.classAverage(k.id, subject: r.subject); row.append(a.rounded.map { Say.percent($0, s, comma: comma) + (a.isFull ? "" : Say.star) } ?? "–"); if a.rounded != nil, !a.isFull { gap(Say.star, a.gaps[0], "Class average") } }
                     if has.contains(.year) {
                         let y = b.yearSoFar(pupil, subject: r.subject)
                         row.append(y.rounded.map { Say.percent($0, s, comma: comma) + (y.isFull ? "" : Say.star) + (y.step.map { " " + $0.grade } ?? "") } ?? "–")
-                        if !y.isFull { notes.append("\(Say.star) \(subject(r)), year so far: \(y.gaps.joined(separator: "; ")).") }
+                        if !y.isFull { gap(y.exact == nil ? "–" : Say.star, y.gaps.joined(separator: "; "), "Year so far, " + subject(r)) }
                     }
                     if has.contains(.teacher) { row.append(f.courses[id: r.course].flatMap { f.teachers[id: $0.teacher] }?.name ?? "") }
                     rows.append(row)
-                    if let t = r.trouble { notes.append("? \(subject(r)): \(t)") } else if !r.gaps.isEmpty { notes.append("\(r.exact == nil ? "–" : Say.star) \(subject(r)): \(r.gaps.joined(separator: "; ")).") }
+                    if let t = r.trouble { notes.append("? \(subject(r)): \(t)") } else if !r.gaps.isEmpty { gap(r.exact == nil ? "–" : Say.star, r.gaps.joined(separator: "; "), subject(r)) }
                 }
                 out.append(.table(rows, left: left))
                 if has.contains(.parts), parts.count > 1 { notes.append("The numbers of the parts are rounded for printing. The result is counted from the exact marks.") }
@@ -78,7 +81,10 @@ public enum CardMaker {
                 if let g = m.step { rows.append(["Grade", g.grade + (g.remark.isEmpty ? "" : ", " + g.remark)]) }
                 if f.positions { let q = b.position(pupil); rows.append(["Position in class", q.place.map { "\(Numbers.ordinal($0)) of \(q.of)" } ?? "none, because the results are not complete"]) }
                 out.append(.facts(rows))
-                if !m.isFull { notes.append("\(m.exact == nil ? "–" : Say.star) Overall average: \(m.gaps.joined(separator: "; ")).") }
+                if !m.isFull {
+                    let half = " is incomplete", part = m.gaps.filter { $0.hasSuffix(half) }.map { String($0.dropLast(half.count)) }, rest = m.gaps.filter { !$0.hasSuffix(half) }
+                    gap(m.exact == nil ? "–" : Say.star, ((part.isEmpty ? [] : ["incomplete in " + part.joined(separator: ", ")]) + rest).joined(separator: "; "), "Overall average")
+                }
             case .attendance:
                 let a = b.attendance(pupil)
                 var rows: [[String]] = []
@@ -95,6 +101,7 @@ public enum CardMaker {
             }
         }
         // What is always said, whatever the blocks are
+        notes = gaps.map { "\($0.sign) \($0.who.joined(separator: ", ")): \($0.what)." } + notes
         let own = b.term.log.filter { $0.pupil == pupil }
         let shown = Set(card.blocks.filter { $0.kind == .marks }.flatMap(\.extras))
         for c in own {

@@ -226,7 +226,7 @@ import Testing
         #expect(s.book(0).yearSoFar(p, subject: m).exact == Exact(121, 2))
         #expect(s.book(1).yearSoFar(p, subject: m).exact == Exact(13050, 200) && s.book(1).yearSoFar(p, subject: m).isFull)
         #expect(!s.book(1).yearSoFar(q, subject: m).isFull)
-        #expect(s.book(0).classAverage(k, subject: m) == 5000)   // 50.25
+        #expect(s.book(0).classAverage(k, subject: m).rounded == 5000)   // 50.25
         #expect(s.book(2).yearSoFar(p, subject: m).gaps == ["T3 has no average"])
     }
     @Test func attendanceTotals() throws {

@@ -5,13 +5,15 @@ public enum Export {
     private static let signs = Set("=+-@\t\r\n＝＋－＠".unicodeScalars)
     /// Would a table program take it for a formula? Marks in front that this app put there do not count.
     private static func isRisky(_ s: Substring) -> Bool {
+        // Almost every cell: a plain letter or a digit in front
+        if let b = s.utf8.first, (48...57).contains(b) || (65...90).contains(b) || (97...122).contains(b) { return false }
         guard let c = s.drop(while: { $0 == "'" }).unicodeScalars.first(where: { !$0.properties.isWhitespace || signs.contains($0) }) else { return false }
         return signs.contains(c)
     }
     public static func safe(_ s: String) -> String { isRisky(s[...]) ? "'" + s : s }
     /// The other way, so that a text comes back as it was.
     static func unsafed(_ s: String) -> String { s.first == "'" && isRisky(s.dropFirst()) ? String(s.dropFirst()) : s }
-    private static func cell(_ s: String) -> String { s.contains { "\",;|\n\r\t".contains($0) || $0 == "\r\n" } ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
+    private static func cell(_ s: String) -> String { s.utf8.contains { $0 == 34 || $0 == 44 || $0 == 59 || $0 == 124 || $0 == 10 || $0 == 13 || $0 == 9 } ? "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : s }
     public static func file(_ rows: [[String]], comma: Bool) -> Data {
         Data([0xEF, 0xBB, 0xBF]) + Data((rows.map { $0.map { cell(safe($0)) }.joined(separator: comma ? ";" : ",") }.joined(separator: "\r\n") + "\r\n").utf8)
     }

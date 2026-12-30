@@ -50,7 +50,7 @@ public final class Book {
     private var found: [ID: [Result]] = [:]
     private var rolls: [ID: [Pupil]]?
     private var before: [Book]?
-    private var averages: [[ID]: Int?] = [:]
+    private var averages: [[ID]: Mean] = [:]
     private var places: [ID: (positions: [ID: Int], of: Int)] = [:]
 
     /// Nil when there is no such term.
@@ -199,16 +199,20 @@ public final class Book {
         return (places[k]!.positions[pupil], places[k]!.of)
     }
     /// The mean of the exact averages of a class in a subject.
-    public func classAverage(_ klass: ID, subject: ID) -> Int? {
+    public func classAverage(_ klass: ID, subject: ID) -> Mean {
         if let known = averages[[klass, subject]] { return known }
         let a = findClassAverage(klass, subject)
-        averages[[klass, subject]] = .some(a)
+        averages[[klass, subject]] = a
         return a
     }
-    private func findClassAverage(_ klass: ID, _ subject: ID) -> Int? {
-        let all = roll(klass).compactMap { result($0.id, subject: subject)?.exact }
-        guard !all.isEmpty else { return nil }
-        return (all.reduce(Exact(0), +) / all.count).rounded(places: frame.classes[id: klass].flatMap { frame.scales[id: $0.scale] }?.places ?? 0)
+    private func findClassAverage(_ klass: ID, _ subject: ID) -> Mean {
+        let results = roll(klass).compactMap { result($0.id, subject: subject) }, all = results.compactMap(\.exact)
+        var m = Mean()
+        if results.contains(where: { !$0.isFull }) { m.gaps = ["not all results of the class are complete"] }
+        guard !all.isEmpty else { return m }
+        let e = all.reduce(Exact(0), +) / all.count
+        (m.exact, m.rounded) = (e, e.rounded(places: frame.classes[id: klass].flatMap { frame.scales[id: $0.scale] }?.places ?? 0))
+        return m
     }
     /// This term and those before it in the year.
     private var books: [Book] {
@@ -264,7 +268,7 @@ public final class Book {
             out.append(Fact(name: name, text: Say.result(r)))
             for p in r.parts { out.append(Fact(name: "\(name), \(p.part.name)", text: Say.part(p, places: 2))) }
             out.append(Fact(name: "\(name), year so far", text: Say.mean(yearSoFar(pupil, subject: r.subject))))
-            if let k = homes[pupil] { out.append(Fact(name: "\(name), average of the class", text: classAverage(k, subject: r.subject).map { Numbers.text($0) } ?? "none")) }
+            if let k = homes[pupil] { out.append(Fact(name: "\(name), average of the class", text: Say.mean(classAverage(k, subject: r.subject)))) }
         }
         out.append(Fact(name: "Overall", text: Say.mean(overall(pupil))))
         if frame.positions { let p = position(pupil); out.append(Fact(name: "Position", text: p.place.map { "\($0) of \(p.of)" } ?? "none")) }

@@ -11,10 +11,19 @@ public enum Painter {
         guard let consumer = CGDataConsumer(data: out), let c = CGContext(consumer: consumer, mediaBox: &box, [kCGPDFContextTitle: title, kCGPDFContextCreator: "Novrin School Desk"] as CFDictionary) else { throw Refusal("The PDF could not be made.") }
         for (n, p) in all.enumerated() {
             autoreleasepool {
-                let l = Layout(size)
+                // A little smaller when it then fits on one page
+                var k: CGFloat = 1, l = Layout(size)
                 for e in p.elements { l.add(e) }
+                if l.pages.count > 1 {
+                    for x in [0.94, 0.88, 0.82] as [CGFloat] {
+                        let m = Layout(CGSize(width: size.width / x, height: size.height / x))
+                        for e in p.elements { m.add(e) }
+                        if m.pages.count == 1 { (k, l) = (x, m); break }
+                    }
+                }
                 for (i, page) in l.pages.enumerated() {
                     c.beginPDFPage(nil)
+                    c.scaleBy(x: k, y: k)
                     for draw in page { draw(c) }
                     if l.pages.count > 1 { Layout.line("\(p.name), page \(i + 1) of \(l.pages.count)", 8.5, .regular, Layout.soft, CGRect(x: Layout.margin, y: 22, width: size.width - 2 * Layout.margin, height: 12), .center)(c) }
                     c.endPDFPage()
@@ -174,12 +183,15 @@ private final class Layout {
             // Long words and names wrap, numbers never
             let fixed = widths.indices.filter { !left.contains($0) }.reduce(0) { $0 + widths[$1] }, room = width - fixed, wants = left.filter { $0 < widths.count }.reduce(0) { $0 + widths[$1] }
             if room >= CGFloat(left.count) * 70 || s == 6 {
-                let k = max(room, 40) / max(wants, 1)
+                let k = max(room, 40) / max(wants, 1), least = left.filter { $0 < widths.count }.map { n in (n, head[n].split(separator: " ").map { Self.wide(Self.text(String($0), s, .semibold)) + pad }.max() ?? 0) }
                 for n in left where n < widths.count { widths[n] *= k }
+                // No heading is broken inside a word: the widest column gives what is missing
+                for (n, w) in least where widths[n] < w { if let most = left.filter({ $0 < widths.count }).max(by: { widths[$0] < widths[$1] }), most != n { widths[most] -= w - widths[n]; widths[n] = w } }
                 break
             }
         }
         // At the very worst it is made to fit
+        widths = widths.map { max($0, size * 1.6) }
         let sum = widths.reduce(0, +)
         if sum > width { widths = widths.map { $0 * width / sum } }
         func row(_ n: Int) -> (height: CGFloat, cells: [NSAttributedString]) {

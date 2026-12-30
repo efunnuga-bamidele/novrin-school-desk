@@ -133,7 +133,7 @@ public final class Helper: @unchecked Sendable {
 
     /// Teachers, classes and rooms with more lessons than periods for them. Each lesson is matched with a period; when that fails, the lessons and periods that cannot be matched are the proof.
     private func contradictions() -> [String] {
-        var out: [String] = []
+        var out: [String] = [], full: Set<Int> = []
         let kinds: [([ID], KeyPath<Item, Int>, (ID) -> String)] = [
             (teachers, \.teacher, { [document] in document.teachers[id: $0]?.name ?? "A teacher" }), (classes, \.klass, { [document] in document.classes[id: $0]?.name ?? "A class" }), (rooms, \.room, { [document] in document.rooms[id: $0]?.name ?? "A room" }),
         ]
@@ -144,7 +144,10 @@ public final class Helper: @unchecked Sendable {
                     var mine = items.filter { $0[keyPath: path] == r && $0.weeks >> w & 1 == 1 }
                     // Courses that may lie beside another one need no period of their own
                     if path == \.klass, hasSide { mine = mine.filter { i in !side.contains { $0.contains(i.course) } } }
+                    // The room of a class that has too many itself says nothing new
+                    if path == \.room, let k = mine.first?.klass, full.contains(k), mine.allSatisfy({ $0.klass == k }) { continue }
                     if let (need, have) = tooMany(mine) {
+                        if path == \.klass { full.insert(r) }
                         out.append("\(name(all[r])): \(Numbers.count(need, "period")) of lessons\(plan.weeks > 1 ? " in week \(Plan.weekName(w))" : ""), but only \(have) \(have == 1 ? "is" : "are") possible for them.")
                         break
                     }
