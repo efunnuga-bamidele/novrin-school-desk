@@ -104,10 +104,23 @@ public enum CardMaker {
         // What is always said, whatever the blocks are
         notes = gaps.map { "\($0.sign) \($0.who.joined(separator: ", ")): \($0.what)." } + notes
         let own = b.term.log.filter { $0.pupil == pupil }
-        let shown = Set(card.blocks.filter { $0.kind == .marks }.flatMap(\.extras))
+        let has = Set(card.blocks.map(\.kind)), extras = Set(card.blocks.filter { $0.kind == .marks }.flatMap(\.extras))
+        // Nothing about numbers that this card does not show
+        func isShown(_ l: Correction.Line) -> Bool {
+            switch l.kind {
+            case .term, .more: true
+            case .mark, .result: has.contains(.marks)
+            case .part: extras.contains(.parts)
+            case .year: extras.contains(.year)
+            case .classAverage: extras.contains(.classAverage)
+            case .overall, .position: has.contains(.overall)
+            case .register, .attendance: has.contains(.attendance)
+            case .remark: card.blocks.contains { $0.kind == .remark && Remark.slots.indices.contains($0.slot) && l.text.contains("(\(Remark.slots[$0.slot]))") }
+            }
+        }
         for c in own {
-            // Nothing about numbers that this card does not show
-            let lines = c.lines.filter { !($0.contains(", average of the class: ") && !shown.contains(.classAverage) || $0.contains(", year so far: ") && !shown.contains(.year)) }
+            var lines = c.lines.filter(isShown).map(\.text)
+            if c.lines.last?.kind == .more, lines.count == 1 { lines = [] }
             if !lines.isEmpty { notes.append("Corrected on \(day(c.at)): \(lines.joined(separator: "; ")). Reason: \(c.reason)") }
         }
         if let c = b.term.closing { notes.append("\(b.term.name) was closed on \(day(c.at)). Printed on \(today.long).") } else if let o = b.term.before { notes.append("Printed on \(today.long). \(b.term.name) was opened again on \(day(o.at)) and is not closed: this can still change.") } else { notes.append("Printed on \(today.long), before \(b.term.name) was closed: this can still change.") }

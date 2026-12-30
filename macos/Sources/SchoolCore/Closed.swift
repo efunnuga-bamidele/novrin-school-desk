@@ -2,7 +2,7 @@ import Foundation
 
 /// What is different in closed terms. docs/design.md, section 6.
 enum Closed {
-    struct Change: Equatable { var term: ID, pupil: ID, text: String }
+    struct Change: Equatable { var term: ID, pupil: ID, text: String, kind = Fact.Kind.mark }
 
     /// Every difference between two documents that touches a term which is closed in the first. Pupil 0: it cannot be a correction for one pupil.
     static func changes(_ a: Document, _ b: Document) -> [Change] {
@@ -50,28 +50,32 @@ enum Closed {
                     guard let day = Day(number: i[0]), let t = closed.first(where: { $0.from <= day && day <= $0.to }) else { continue }
                     let pupils = Set((was[i]?.entries.all ?? []).map(\.pupil)).union((now[i]?.entries.all ?? []).map(\.pupil))
                     if pupils.isEmpty { out.append(Change(term: t.id, pupil: 0, text: "a register")) }
-                    for p in pupils.sorted() where was[i]?.entries[ID(p)] != now[i]?.entries[ID(p)] { out.append(Change(term: t.id, pupil: ID(p), text: "\(day.short): \(text(was[i]?.entries[ID(p)])) → \(text(now[i]?.entries[ID(p)]))")) }
+                    for p in pupils.sorted() where was[i]?.entries[ID(p)] != now[i]?.entries[ID(p)] { out.append(Change(term: t.id, pupil: ID(p), text: "\(day.short): \(text(was[i]?.entries[ID(p)])) → \(text(now[i]?.entries[ID(p)]))", kind: .register)) }
                 }
             }
             // Remarks
             if a.remarks != b.remarks {
                 func all(_ d: Document) -> [[ID]: String] { Dictionary(d.remarks.filter { isClosed.contains($0.term) }.map { ([$0.term, $0.pupil, $0.slot], $0.text) }) { x, _ in x } }
                 let was = all(a), now = all(b)
-                for i in Set(was.keys).union(now.keys).sorted(by: { $0.lexicographicallyPrecedes($1) }) where was[i] != now[i] { out.append(Change(term: i[0], pupil: i[1], text: "Remark (\(Remark.slots[i[2]])) changed")) }
+                for i in Set(was.keys).union(now.keys).sorted(by: { $0.lexicographicallyPrecedes($1) }) where was[i] != now[i] { out.append(Change(term: i[0], pupil: i[1], text: "Remark (\(Remark.slots[i[2]])) changed", kind: .remark)) }
             }
         }
         return out
     }
 
     /// `Mathematics: 71 C → 74 B`, for each line that is not the same.
-    static func difference(_ a: Facts?, _ b: Facts?) -> [String] {
+    static func difference(_ a: Facts?, _ b: Facts?) -> [Correction.Line] {
         let was = a?.lines ?? [], now = b?.lines ?? []
-        var out: [String] = []
-        for f in was { let n = now.first { $0.name == f.name }?.text ?? "none"; if n != f.text { out.append("\(f.name): \(f.text) → \(n)") } }
-        for f in now where !was.contains(where: { $0.name == f.name }) { out.append("\(f.name): none → \(f.text)") }
+        var out: [Correction.Line] = []
+        // What a remark said is not kept; only that it is another one
+        func add(_ f: Fact, _ x: String, _ y: String) { out.append(Correction.Line(f.kind, f.kind == .remark ? "\(f.name) changed" : "\(f.name): \(x) → \(y)")) }
+        for f in was { let n = now.first { $0.isSame(f) }?.text ?? "none"; if n != f.text { add(f, f.text, n) } }
+        for f in now where !was.contains(where: { $0.isSame(f) }) { add(f, "none", f.text) }
         return out
     }
     /// Never more than fits; what is left out is said.
-    static func cut(_ all: [String]) -> [String] { all.count > 60 ? all.prefix(60) + ["and \(all.count - 60) more"] : all }
+    static func cut(_ all: [Correction.Line]) -> [Correction.Line] { all.count > 60 ? all.prefix(60) + [Correction.Line(.more, "and \(all.count - 60) more")] : all }
+    /// Only the order or the average of the class moved: the reason may be about another child.
+    static func isElsewhere(_ all: [Correction.Line]) -> Bool { all.allSatisfy { $0.kind == .position || $0.kind == .classAverage } }
 }
 private extension String? { var orEmpty: String { self ?? "" } }

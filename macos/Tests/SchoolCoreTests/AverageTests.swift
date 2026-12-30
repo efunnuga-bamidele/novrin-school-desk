@@ -111,6 +111,10 @@ import Testing
         let r = s.book().result(a, subject: m)!
         #expect(r.gaps == ["Exam is excused"] && !r.isFull && r.weights == (4000, 10000))
         #expect(s.book().result(b, subject: m)!.rounded == 7800)
+        // A work that does not count is not an excused one
+        let z = s.subject("Z"), y = s.course(k, z)
+        s.work(y, [a: .points(500)]); s.work(y, part: 1, weight: 0, [a: .points(700)])
+        #expect(s.book().result(a, subject: z)!.gaps == ["Exam has no marks that count yet"])
         // No marks at all is not zero
         let n = s.subject("N"); _ = s.course(k, n)
         #expect(s.book().result(a, subject: n)!.rounded == nil)

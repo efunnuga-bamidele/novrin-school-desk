@@ -145,7 +145,7 @@ public final class Book {
             r.parts[n].value = Self.value(r.parts[n].part, r.parts[n].works)
             guard let v = r.parts[n].value else {
                 // Nothing in it at all, or nothing that counts
-                let isExcused = !r.parts[n].works.isEmpty && r.parts[n].works.allSatisfy { $0.use == .excused || $0.use == .noWeight }
+                let isExcused = r.parts[n].works.contains { $0.use == .excused } && r.parts[n].works.allSatisfy { $0.use == .excused || $0.use == .noWeight }
                 r.gaps.append(isExcused ? "\(r.parts[n].part.name) is excused" : "\(r.parts[n].part.name) has no marks that count yet")
                 continue
             }
@@ -260,20 +260,22 @@ public final class Book {
 
     // MARK: Facts
 
+    private lazy var remarks = Dictionary(grouping: document.remarks.filter { $0.term == term.id }) { $0.pupil }
     /// Everything a card can say about a pupil, to see later whether it has changed.
     public func facts(_ pupil: ID) -> Facts {
         var out: [Fact] = []
         for r in results(pupil) {
             let name = frame.subjects[id: r.subject]?.name ?? ""
-            out.append(Fact(name: name, text: Say.result(r)))
-            for p in r.parts { out.append(Fact(name: "\(name), \(p.part.name)", text: Say.part(p, places: 2))) }
-            out.append(Fact(name: "\(name), year so far", text: Say.mean(yearSoFar(pupil, subject: r.subject))))
-            if let k = homes[pupil] { out.append(Fact(name: "\(name), average of the class", text: Say.mean(classAverage(k, subject: r.subject)))) }
+            out.append(Fact(kind: .result, name: name, text: Say.result(r), subject: r.subject))
+            for (n, p) in r.parts.enumerated() { out.append(Fact(kind: .part, name: "\(name), \(p.part.name)", text: Say.part(p, places: 2), subject: r.subject, place: r.parts[..<n].count { $0.part.name == p.part.name })) }
+            out.append(Fact(kind: .year, name: "\(name), year so far", text: Say.mean(yearSoFar(pupil, subject: r.subject)), subject: r.subject))
+            if let k = homes[pupil] { out.append(Fact(kind: .classAverage, name: "\(name), average of the class", text: Say.mean(classAverage(k, subject: r.subject)), subject: r.subject)) }
         }
-        out.append(Fact(name: "Overall", text: Say.mean(overall(pupil))))
-        if frame.positions { let p = position(pupil); out.append(Fact(name: "Position", text: p.place.map { "\($0) of \(p.of)" } ?? "none")) }
+        out.append(Fact(kind: .overall, name: "Overall", text: Say.mean(overall(pupil))))
+        if frame.positions { let p = position(pupil); out.append(Fact(kind: .position, name: "Position", text: p.place.map { "\($0) of \(p.of)" } ?? "none")) }
         let a = attendance(pupil)
-        for (n, t) in [("Days", a.days), ("Lessons", a.lessons)] where t.taken > 0 { out.append(Fact(name: "\(n) of attendance", text: "\(t.taken), late \(t.late), absent \(t.absent), of these excused \(t.excused)")) }
+        for (i, n, t) in [(0, "Days", a.days), (1, "Lessons", a.lessons)] where t.taken > 0 { out.append(Fact(kind: .attendance, name: "\(n) of attendance", text: "\(t.taken), late \(t.late), absent \(t.absent), of these excused \(t.excused)", place: i)) }
+        for r in remarks[pupil] ?? [] where Remark.slots.indices.contains(r.slot) { out.append(Fact(kind: .remark, name: "Remark (\(Remark.slots[r.slot]))", text: r.text, place: r.slot)) }
         return Facts(pupil: pupil, lines: out)
     }
     /// The pupils who have a home class in this term.

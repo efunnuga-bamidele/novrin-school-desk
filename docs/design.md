@@ -106,7 +106,7 @@ Marks, works, registers, remarks and dates of a closed term are locked. This is 
 - *Correct*, with a reason: one change. For every pupil whose card changes by it, also through a position, the app writes down day, reason, what was and what is. This is printed on that card.
 - *Open again*, with a reason. The results from before are kept, and on closing again every difference is written down in the same way.
 
-Terms of a year are closed in their order and opened again from the last. A correction that also changes the "year so far" of a later closed term is written down there too. A pupil whose own entries were not touched, but whose position or class average moved, gets the fixed words "Another entry in the class was corrected." instead of the reason, so that no card tells of another child. A card leaves out corrections of numbers that it does not show.
+Terms of a year are closed in their order and opened again from the last. A correction that also changes the "year so far" of a later closed term is written down there too. A pupil whose own entries were not touched, but whose position or class average moved, gets the fixed words "Another entry in the class was corrected." instead of the reason, so that no card tells of another child. The same holds when a term is closed again. A card leaves out corrections of what it does not show. That a remark was changed is noted, not what it said.
 
 Moving a pupil in the days of a closed term changes the present lists, not the closed cards: those are counted with the frame.
 
@@ -142,7 +142,7 @@ Days are `YYYY-MM-DD`. Marks of a work are one text, sorted by pupil: `12 1750, 
 | *n*, 16 | encrypted JSON, tag |
 | 32 | SHA-256 of everything before |
 
-The building blocks and their use are those of Novrin Vault: password key = PBKDF2-HMAC-SHA512 (NFC, UTF-8), 2,000,000 rounds; a random file key; AES-256-GCM; all bytes of the file before an encrypted piece are its authenticated data (0 to 59 for the file key, 0 to 127 for the content). Older copies and safe copies are protected in the same way. Setting, changing or ending the password writes the older copies anew; one that cannot be written anew is named.
+The building blocks and their use are those of Novrin Vault: password key = PBKDF2-HMAC-SHA512 (NFC, UTF-8), 2,000,000 rounds; a random file key; AES-256-GCM; all bytes of the file before an encrypted piece are its authenticated data (0 to 59 for the file key, 0 to 127 for the content). Older copies and safe copies are protected in the same way. Setting, changing or ending the password writes the older copies anew; one that cannot be written anew is named. The same goes for files that were kept beside the data (`school damaged …`, `school changed elsewhere …`), byte for byte, so that ending the password gives them back as they were. While there is a password, nothing open is written into the folder.
 
 What it does not do: whoever knows the Mac account *and* the password, or finds the app open, can read everything. Printed cards, PDFs and CSV files are not protected. **Without the password nobody can open the file.** After a chosen time without use, with ⇧⌘L, on sleep and when the screen locks, the window is covered until the password is typed; the data then still is in the memory of the running app, and open work stays as it is. At the start nothing is read before the password is right. After setting, changing or ending the password, earlier steps can no longer be undone.
 

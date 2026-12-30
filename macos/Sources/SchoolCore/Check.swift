@@ -49,7 +49,7 @@ public enum Check {
                     if old?.years[id: y.id]?.terms.first(where: { $0.id == t.id })?.closing != c { try frame(c.frame, y, d) }
                 }
                 guard t.log.count <= 200_000 else { throw no("\(t.name) has too many corrections.") }
-                for c in t.log { try text(c.reason, "A reason", most: Limits.note); guard c.lines.count <= 61 else { throw no("\(t.name) has a correction that is too long.") }; for l in c.lines { try text(l, "A correction", most: Limits.note * 3) } }
+                for c in t.log { try text(c.reason, "A reason", most: Limits.note); guard c.lines.count <= 61 else { throw no("\(t.name) has a correction that is too long.") }; for l in c.lines { try text(l.text, "A correction", most: Limits.note * 3) } }
                 last = t
             }
             for h in y.holidays { try name(h.name, "A holiday"); guard h.from <= h.to, h.from <= y.to, y.from <= h.to else { throw no("\(h.name) must touch \(y.name), and end after it begins.") } }

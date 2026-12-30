@@ -122,6 +122,35 @@ final class Clock: @unchecked Sendable { var now = Date(timeIntervalSince1970: 1
         #expect(try i.protect(nil, d, revision: 11).isEmpty && keeper().load() == .document(d))
         for n in names() where n.hasSuffix(Keeper.ending) { #expect(!Lock.isProtected(try Data(contentsOf: folder.url.appendingPathComponent(n)))) }
     }
+    /// Files that were kept beside the data are shut by the password too, also damaged ones, and come back as they were.
+    @Test func nothingStaysOpen() throws {
+        let k = keeper()
+        _ = k.load(); _ = try k.save(sample, revision: 1)
+        var d = sample; d.school.name = "Secret elsewhere"
+        let theirs = try FileFormat.encode(d), broken = Data("{ Secret, broken".utf8)
+        try theirs.write(to: k.file)
+        let kept = try #require(try k.save(sample, revision: 2).elsewhere), damaged = folder.url.appendingPathComponent("school damaged 2026-01-01 10.00.00.\(Keeper.ending)")
+        try broken.write(to: damaged)
+        func open() throws -> [String] {
+            try names().filter { n in
+                guard n.hasSuffix(Keeper.ending) else { return false }
+                return !Lock.isProtected(try Data(contentsOf: folder.url.appendingPathComponent(n)))
+            }
+        }
+        // An older state would be left out, and the password with it
+        #expect(throws: Refusal.self) { try k.protect("a long secret 12", sample, revision: 1) }
+        #expect(!k.isProtected)
+        #expect(try k.protect("a long secret 12", sample, revision: 3).isEmpty)
+        #expect(try open().isEmpty)
+        // Another program writes an open file over it
+        try theirs.write(to: k.file)
+        clock.now += 7200
+        _ = try k.save(sample, revision: 4)
+        #expect(try open().isEmpty)
+        #expect(try k.read(kept).school.name == "Secret elsewhere")
+        #expect(try k.protect(nil, sample, revision: 5).isEmpty)
+        #expect(try Data(contentsOf: kept) == theirs && Data(contentsOf: damaged) == broken)
+    }
     @Test func pipesAndFolders() throws {
         let k = keeper()
         mkfifo(k.file.path, 0o600)

@@ -96,7 +96,7 @@ struct CorrectionsView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: "\(model.day(at: l.c.at).long) · \(l.c.pupil == 0 ? "The whole term" : d.pupils[id: l.c.pupil].map(d.name) ?? "Removed pupil")").font(.system(size: 13, weight: .semibold))
                     Text(verbatim: l.c.reason).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-                    ForEach(Array(l.c.lines.enumerated()), id: \.offset) { Note($0.element) }
+                    ForEach(Array(l.c.lines.enumerated()), id: \.offset) { Note($0.element.text) }
                 }
                 .padding(.bottom, 6)
             }

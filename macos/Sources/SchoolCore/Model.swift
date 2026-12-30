@@ -53,15 +53,22 @@ public struct Correction: Equatable, Sendable, Codable {
     /// 0 when it is about the whole term.
     public var pupil: ID
     public var reason: String
-    /// `Mathematics: 71 C → 74 B`
-    public var lines: [String]
+    public var lines: [Line]
+    /// `Mathematics: 71 C → 74 B`, and what it is about, so that a card says nothing about numbers it does not show.
+    public struct Line: Equatable, Sendable, Codable { public var kind: Fact.Kind, text: String; public init(_ kind: Fact.Kind, _ text: String) { (self.kind, self.text) = (kind, text) } }
     /// For somebody whose own marks were not touched: the reason may be about another child.
     public static let elsewhere = "Another entry in the class was corrected."
 }
 public struct Before: Equatable, Sendable, Codable { public var at: Int, reason: String, facts: [Facts] }
 /// What a card says about a pupil, as short lines.
 public struct Facts: Equatable, Sendable, Codable { public var pupil: ID, lines: [Fact] }
-public struct Fact: Equatable, Sendable, Codable { public var name: String, text: String }
+public struct Fact: Equatable, Sendable, Codable {
+    public enum Kind: String, Codable, Sendable { case term, mark, register, result, part, year, classAverage, overall, position, attendance, remark, more }
+    public var kind: Kind, name: String, text: String
+    /// Two subjects may have the same name, so the numbers count: subject and place of the part, or which remark.
+    public var subject: ID = 0, place = 0
+    func isSame(_ f: Fact) -> Bool { kind == f.kind && subject == f.subject && place == f.place && (kind != .part || name == f.name) }
+}
 
 /// Everything the results of a term depend on, except marks, registers and remarks.
 public struct Frame: Equatable, Sendable, Codable {

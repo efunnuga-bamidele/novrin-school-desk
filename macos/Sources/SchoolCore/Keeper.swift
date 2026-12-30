@@ -84,7 +84,7 @@ public final class Keeper: @unchecked Sendable {
             (mayWrite, lastRevision, known, lock) = (false, nil, nil, nil)
             do {
                 let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-                let wasUsed = !copies().isEmpty || names.contains(Self.mark) || names.contains { n in ["school damaged ", "school changed elsewhere "].contains(where: n.hasPrefix) }
+                let wasUsed = !copies().isEmpty || names.contains(Self.mark) || names.contains { n in Self.kept.contains(where: n.hasPrefix) }
                 guard let data = try read(file, most: Limits.file) else { mayWrite = !wasUsed; return wasUsed ? .missing : .fresh }
                 return try body(file, data)
             } catch let t as Trouble { return .trouble(t) } catch { return .unreadable(error.localizedDescription) }
@@ -114,13 +114,13 @@ public final class Keeper: @unchecked Sendable {
                 let kept: URL
                 if let f = foreign, f.digest == digest, FileManager.default.fileExists(atPath: f.url.path) { kept = f.url } else {
                     kept = free("school changed elsewhere")
-                    try Self.write(there, to: kept)
+                    try Self.write(try shut(there), to: kept)
                     foreign = (digest, kept)
                 }
                 result.elsewhere = kept
             }
             let isTime = lastCopy.map { abs(now().timeIntervalSince($0)) >= 3600 } ?? true
-            if isTime, let there, there != data { do { try keep(there) } catch { result.warning = "The older copy could not be written: \(error.localizedDescription)" } }
+            if isTime, let there, there != data { do { try keep(try shut(there)) } catch { result.warning = "The older copy could not be written: \(error.localizedDescription)" } }
             try make(folder)
             try Self.write(data, to: file.resolvingSymlinksInPath())
             // From here on it is on the disk
@@ -134,6 +134,8 @@ public final class Keeper: @unchecked Sendable {
     /// Sets, changes or ends (nil) the password. The file first, then the older copies. Gives back the names of those that could not be written anew.
     public func protect(_ password: String?, _ d: Document, revision: Int) throws -> [String] {
         try turn.withLock {
+            // `save` would leave out an older state, and with it the password
+            if let last = lastRevision, revision < last { throw Refusal("The data changed just now. Try again.") }
             let old = lock
             lock = try password.map { try Lock(password: $0, rounds: rounds) }
             // The state before is of the old kind; it is not kept once more
@@ -146,15 +148,22 @@ public final class Keeper: @unchecked Sendable {
     }
     /// Older copies that are still open to read, though the file has a password: after a crash in the middle.
     public func finishProtecting() -> [String] { turn.withLock { lock == nil ? [] : again(nil, onlyPlain: true) } }
+    /// With a password, nothing is put beside the file that everybody can read.
+    private func shut(_ data: Data) throws -> Data { Lock.isProtected(data) ? data : try lock?.seal(data) ?? data }
+    /// What was set aside or came from another program. Byte for byte, also when it is damaged: ending the password gives it back as it was.
+    private func others() -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { u in Self.kept.contains(where: u.lastPathComponent.hasPrefix) && u.pathExtension == Self.ending }.sorted { $0.path < $1.path }
+    }
+    private static let kept = ["school damaged ", "school changed elsewhere "]
     private func again(_ old: Lock?, onlyPlain: Bool = false) -> [String] {
-        copies().compactMap { c in
+        (copies().map(\.url) + others()).compactMap { url in
             do {
-                guard let data = try read(c.url, most: Limits.file) else { return nil }
+                guard let data = try read(url, most: Limits.file) else { return nil }
                 if onlyPlain, Lock.isProtected(data) { return nil }
                 let plain = Lock.isProtected(data) ? try (old ?? { throw Trouble.password }()).open(data) : data
-                try Self.write(try lock?.seal(plain) ?? plain, to: c.url)
+                try Self.write(try lock?.seal(plain) ?? plain, to: url)
                 return nil
-            } catch { return c.id }
+            } catch { return url.deletingPathExtension().lastPathComponent }
         }
     }
 

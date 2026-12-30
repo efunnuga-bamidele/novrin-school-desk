@@ -26,13 +26,13 @@ struct World {
     enum Word: String { case set, change, end }
     /// A form. What is typed goes into the document with its button, as one step.
     indirect enum Sheet: Identifiable {
-        case pupil(Pupil, klass: ID), move(ID), erase(ID), list(ListJob)
-        case klass(Klass), course(Course), without(ID), promote(ID)
-        case work(Work, ID), homework(Homework, ID)
-        case year(Year), nextYear(ID), reopen(ID), corrections(ID)
+        case pupil(Pupil, klass: SchoolCore.ID), move(SchoolCore.ID), erase(SchoolCore.ID), list(ListJob)
+        case klass(Klass), course(Course), without(SchoolCore.ID), promote(SchoolCore.ID)
+        case work(Work, SchoolCore.ID), homework(Homework, SchoolCore.ID)
+        case year(Year), nextYear(SchoolCore.ID), reopen(SchoolCore.ID), corrections(SchoolCore.ID)
         case subject(Subject), teacher(Teacher), room(Room), reason(Reason), counting(Counting), scale(Scale), card(Card)
-        case plan(Plan), lesson(Lesson, ID), wants(ID), helper(ID)
-        case explain(ID, subject: ID), overall(ID), remarks(ID)
+        case plan(Plan), lesson(Lesson, SchoolCore.ID), wants(SchoolCore.ID), helper(SchoolCore.ID)
+        case explain(SchoolCore.ID, subject: SchoolCore.ID), overall(SchoolCore.ID), remarks(SchoolCore.ID)
         case correct(Correct), ask(Ask), restore(Restore), password(Word), open(URL)
         var id: String {
             switch self {

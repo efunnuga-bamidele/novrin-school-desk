@@ -67,7 +67,7 @@ public struct Editor: Sendable {
             let old = Dictionary(was.facts.map { ($0.pupil, $0) }) { a, _ in a }
             for p in Set(old.keys).union(b.pupils).sorted() where d.pupils[id: p]?.isErased != true {
                 let diff = Closed.difference(old[p], b.home(p) == nil ? nil : b.facts(p))
-                if !diff.isEmpty { year.terms[n].log.append(Correction(at: at, pupil: p, reason: was.reason, lines: Closed.cut(diff))) }
+                if !diff.isEmpty { year.terms[n].log.append(Correction(at: at, pupil: p, reason: Closed.isElsewhere(diff) ? Correction.elsewhere : was.reason, lines: Closed.cut(diff))) }
             }
             year.terms[n].before = nil
         }
@@ -83,7 +83,7 @@ public struct Editor: Sendable {
         var year = y
         year.terms[n].before = Before(at: at, reason: reason, facts: b.pupils.map(b.facts))
         year.terms[n].closing = nil
-        year.terms[n].log.append(Correction(at: at, pupil: 0, reason: reason, lines: ["Opened again"]))
+        year.terms[n].log.append(Correction(at: at, pupil: 0, reason: reason, lines: [Correction.Line(.term, "Opened again")]))
         d.years.put(year)
         // The counting of a course may be another one now
         for c in d.courses where c.works.contains(where: { $0.term == term }) { try d.fit(course: c.id, from: y.terms[n].closing?.frame.countings ?? Rows()) }
@@ -106,7 +106,7 @@ public struct Editor: Sendable {
             var who = touched
             for k in Set(touched.compactMap(a.home)) { who.formUnion(a.roll(k).map(\.id)) }
             for p in who.sorted() {
-                let direct = t.id == term ? all.filter { $0.pupil == p }.map(\.text) : []
+                let direct = t.id == term ? all.filter { $0.pupil == p && $0.kind != .remark }.map { Correction.Line($0.kind, $0.text) } : []
                 let lines = direct + Closed.difference(a.home(p) == nil ? nil : a.facts(p), b.home(p) == nil ? nil : b.facts(p))
                 if !lines.isEmpty { logs[t.id, default: []].append(Correction(at: at, pupil: p, reason: touched.contains(p) ? reason : Correction.elsewhere, lines: Closed.cut(lines))) }
             }

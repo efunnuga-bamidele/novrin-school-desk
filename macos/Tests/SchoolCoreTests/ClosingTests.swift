@@ -65,8 +65,8 @@ import Testing
         // The others lose a place by it, which their cards say too
         #expect(log.map(\.pupil) == p)
         #expect(log.map(\.reason) == [Correction.elsewhere, Correction.elsewhere, "Counted wrongly"] && log.allSatisfy { $0.at == 5 })
-        #expect(log[2].lines.joined().contains("Maths, Test: 60 → 95") && log[2].lines.joined().contains("Maths: 60 B → 95 A") && log[2].lines.joined().contains("Position: 3 of 3 → 1 of 3"))
-        #expect(log[0].lines.joined().contains("Position: 1 of 3 → 2 of 3") && !log[0].lines.joined().contains("Test:"))
+        #expect(log[2].text.contains("Maths, Test: 60 → 95") && log[2].text.contains("Maths: 60 B → 95 A") && log[2].text.contains("Position: 3 of 3 → 1 of 3"))
+        #expect(log[0].text.contains("Position: 1 of 3 → 2 of 3") && !log[0].text.contains("Test:"))
         #expect(x.e.document.years[0].terms[1].log.isEmpty)
         // A change of something else at the same time is refused
         #expect(refusal { try x.e.correct(s.terms[0], reason: "x", at: 6) { d in try d.update(course: c) { $0.works[0].weight = 5 } } }.contains("closed"))
@@ -74,7 +74,7 @@ import Testing
         try x.e.close(s.terms[1], at: 7)
         try x.e.correct(s.terms[0], reason: "Again", at: 8) { try $0.set(.missing, pupil: p[0], work: w, course: c) }
         let later = x.e.document.years[0].terms[1].log
-        #expect(later.map(\.pupil).contains(p[0]) && later.first { $0.pupil == p[0] }!.lines.joined().contains("year so far"))
+        #expect(later.map(\.pupil).contains(p[0]) && later.first { $0.pupil == p[0] }!.text.contains("year so far"))
         // Undo takes the note away with the change
         _ = x.e.undo()
         #expect(x.e.document.years[0].terms[1].log.isEmpty && Book(x.e.document, term: s.terms[0])!.result(p[0], subject: x.m)!.rounded == 9000)
@@ -90,9 +90,9 @@ import Testing
         try x.e.change("Mark") { try $0.set(.points(1000), pupil: p[1], work: w, course: c) }
         try x.e.close(s.terms[0], at: 4)
         let log = x.e.document.years[0].terms[0].log
-        #expect(log.first == Correction(at: 3, pupil: 0, reason: "Wrong list", lines: ["Opened again"]))
-        #expect(log.first { $0.pupil == p[1] }!.lines.joined().contains("Maths: 80 A → 10 B") && log.first { $0.pupil == p[0] }!.lines == ["Maths, average of the class: 77 → 53"])
-        #expect(log.first { $0.pupil == p[1] }!.reason == "Wrong list")
+        #expect(log.first == Correction(at: 3, pupil: 0, reason: "Wrong list", lines: [Correction.Line(.term, "Opened again")]))
+        #expect(log.first { $0.pupil == p[1] }!.text.contains("Maths: 80 A → 10 B") && log.first { $0.pupil == p[0] }!.text == "Maths, average of the class: 77 → 53")
+        #expect(log.first { $0.pupil == p[1] }!.reason == "Wrong list" && log.first { $0.pupil == p[0] }!.reason == Correction.elsewhere)
         #expect(x.e.document.years[0].terms[0].before == nil)
     }
     @Test func erase() throws {
@@ -165,4 +165,32 @@ import Testing
         #expect(d.classes(of: y).map(\.name) == ["1", "2"] && d.courses(of: d.classes(of: y)[0].id).first!.works.isEmpty)
         #expect(d.plans.count == 2 && d.plans[1].lessons.count == 1 && d.plans[1].span(d.plans[1].lessons[0]) == 0..<1)
     }
+    /// The reason for opening a term again is not printed on the card of a child whose own entries did not change.
+    @Test func reasonStaysWithItsChild() throws {
+        var s = Small(parts: [("All", 100, false)]); s.d.settings.positions = true
+        let k = s.klass("1"), c = s.course(k, s.subject("Maths")), a = s.pupil("Ada", k), b = s.pupil("Bola", k), t = s.terms[0], w = s.work(c, [a: .points(500), b: .points(700)])
+        var e = try Editor(s); try e.close(t, at: 1_800_000_000)
+        try e.reopen(t, reason: "Ada was ill", at: 1_800_000_001)
+        try e.change("x") { try $0.set(.points(900), pupil: a, work: w, course: c); $0.set(remark: "Well done", slot: 0, pupil: a, term: t) }
+        try e.close(t, at: 1_800_000_002)
+        func notes(_ p: ID, _ blocks: [Block]) -> String { "\(CardMaker.page(Book(e.document, term: t)!, p, Card(id: 1, name: "C", blocks: blocks), today: s.day(95), zone: utc)!.elements.last!)" }
+        // Only marks: nothing is said about a position that this card does not show
+        #expect(!notes(b, [Block(.marks)]).contains("Corrected"))
+        let full = notes(b, [Block(.marks), Block(.overall)])
+        #expect(full.contains("Position: 1 of 2 → 2 of 2") && full.contains(Correction.elsewhere) && !full.contains("ill"))
+        let own = notes(a, [Block(.marks), Block(.remark)])
+        #expect(own.contains("Maths: 50 → 90") && own.contains("Ada was ill") && own.contains("Remark (Class teacher) changed") && !own.contains("Position"))
+        #expect(!notes(a, [Block(.marks), Block(.remark, slot: 1)]).contains("Remark ("))
+    }
+    @Test func subjectsWithOneName() throws {
+        var s = Small(parts: [("All", 100, false)])
+        let k = s.klass("1"), c = s.course(k, s.subject("Art")), c2 = s.course(k, s.subject("Art")), a = s.pupil("Ada", k), b = s.pupil("Bola", k)
+        s.work(c, [a: .points(500), b: .points(500)]); let w = s.work(c2, [a: .points(900), b: .points(900)])
+        var e = try Editor(s); try e.close(s.terms[0], at: 1)
+        try e.correct(s.terms[0], reason: "typo", at: 2) { try $0.set(.points(800), pupil: a, work: w, course: c2) }
+        let log = e.document.years[0].terms[0].log
+        #expect(log.first { $0.pupil == a }!.lines.filter { $0.kind == .result }.map(\.text) == ["Art: 90 → 80"])
+        #expect(log.first { $0.pupil == b }!.lines.map(\.kind) == [.classAverage])
+    }
 }
+extension Correction { var text: String { lines.map(\.text).joined() } }
