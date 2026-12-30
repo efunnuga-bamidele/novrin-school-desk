@@ -75,6 +75,8 @@ final class BoardBox: NSView {
         heads.frame = CGRect(x: name, y: 0, width: max(0, bounds.width - name), height: Size.head)
         names.frame = CGRect(x: 0, y: Size.head, width: name, height: max(0, bounds.height - Size.head))
         scroll.frame = CGRect(x: name, y: Size.head, width: max(0, bounds.width - name), height: max(0, bounds.height - Size.head))
+        // The first scroller takes room from the table, which then fits again
+        for _ in 0..<2 { bodyView.fit(); scroll.tile() }
         bodyView.fit()
     }
     override func scrollWheel(with e: NSEvent) { scroll.scrollWheel(with: e) }

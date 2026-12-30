@@ -73,7 +73,7 @@ struct CoverView: View {
                     .modifier(FieldBox(isBad: problem != nil, isFocused: isFocused)).frame(width: 280).environment(\.skin, .dark)
                 if model.isBusy { ProgressView().controlSize(.small).frame(height: 32) } else { Button("Open", action: go).buttonStyle(MainButton()).disabled(password.isEmpty) }
                 if let problem { Text(verbatim: problem).font(.system(size: 13, weight: .medium)).foregroundStyle(Tone.warning) }
-                if model.isLocked, let files { Button("Show in Finder") { files.show(model.keeper.file) }.buttonStyle(PaperButton()).environment(\.skin, .dark) }
+                if model.isLocked, let files { Button("Show in Finder") { files.show(model.keeper.file) }.modifier(PaneButton()).environment(\.skin, .dark) }
                 Text(model.isLocked ? "Without the password nobody can open the file, not even the makers of this app." : "Your work goes on where you left it.").font(.system(size: 12.5)).foregroundStyle(Tone.secondary)
             }
             .foregroundStyle(.white).padding(30)
