@@ -216,6 +216,7 @@ struct World {
     /// Sets, changes or ends the password. The old one is asked for again when there is one.
     func protect(old: String, new: String?) async throws {
         guard isReady, !isBusy else { throw Refusal("One moment, something else is still being done.") }
+        if let new, let why = Lock.problem(new) { throw Refusal(why) }
         isBusy = true
         defer { isBusy = false }
         let k = keeper
@@ -385,7 +386,7 @@ struct World {
     func say(_ text: String, button: String? = nil, run: (@MainActor () -> Void)? = nil) {
         let t = Toast(text: text, button: button, run: run)
         toast = t
-        NSAccessibility.post(element: NSApp.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        NSAccessibility.post(element: NSApplication.shared.mainWindow ?? NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
         fading?.cancel()
         fading = Task { [weak self] in
             guard (try? await Task.sleep(for: .seconds(button == nil ? 5 : 8))) != nil else { return }

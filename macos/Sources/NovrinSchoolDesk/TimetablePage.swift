@@ -107,7 +107,7 @@ struct TimetablePage: View {
                 let c = d.courses[id: l.course], subject = c.flatMap { d.subjects[id: $0.subject] }, klass = c.flatMap { d.classes[id: $0.klass]?.name } ?? "?", t = d.teachers[id: l.teacher]?.brief ?? "", r = d.rooms[id: l.room]?.name ?? "", weeks = p.weeksText(l.weeks)
                 let under = [by == .klass ? "" : klass, by == .teacher ? "" : t, by == .room ? "" : r, weeks].filter { !$0.isEmpty }.joined(separator: " · "), isBad = bad.contains(l.id)
                 Button { model.sheet = .lesson(l, p.id) } label: {
-                    VStack(spacing: 1) { ViewThatFits(in: .horizontal) { ForEach([subject?.name ?? "?", subject?.brief ?? "?"], id: \.self) { Text(verbatim: $0).lineLimit(1).fixedSize() }; Text(verbatim: subject?.brief ?? "?").lineLimit(1) }.font(.system(size: 12.5, weight: .semibold)); Text(verbatim: under).font(.system(size: 10.5)).foregroundStyle(skin.soft).lineLimit(1) }
+                    VStack(spacing: 1) { ViewThatFits(in: .horizontal) { Text(verbatim: subject?.name ?? "?").lineLimit(1).fixedSize(); Text(verbatim: subject?.brief ?? "?").lineLimit(1) }.font(.system(size: 12.5, weight: .semibold)); Text(verbatim: under).font(.system(size: 10.5)).foregroundStyle(skin.soft).lineLimit(1) }
                         .padding(.horizontal, 5).frame(maxWidth: .infinity, minHeight: 38)
                         .background(isBad ? skin.alarm.opacity(0.2) : skin.accent(palette).opacity(0.16), in: .rect(cornerRadius: 7))
                         .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(isBad ? skin.alarm : skin.accent(palette).opacity(0.35), lineWidth: isBad ? 2 : 1)).contentShape(.rect)
