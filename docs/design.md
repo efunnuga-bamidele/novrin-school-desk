@@ -48,7 +48,7 @@ All sums are exact fractions of whole numbers. No binary fraction is used anywhe
 
 For pupil *P*, subject *S* and term *T*:
 
-1. *Home course*: the course of *S* in the home class of *P* in *T*. Its counting is used, its weight, and the scale of its class.
+1. *Home course*: the course of *S* in the home class of *P* in *T*. Its counting and its weight are used, and always the scale of the home class. A subject that only an earlier class had uses the course there.
 2. *Works*: all works of *T* in courses of *S* in the same year for which *P* has an entry, in whatever class; and those without an entry whose day lies in a stay of *P* in that class, if *P* takes the course. The latter are "not entered yet".
 3. A work of another class goes into the part of the home counting with the same number, or else the same name. If there is none, there is **no average**, and the app says which marks do not fit.
 4. Each part:
@@ -136,7 +136,7 @@ Days are `YYYY-MM-DD`. Marks of a work are one text, sorted by pupil: `12 1750, 
 | *n*, 16 | encrypted JSON, tag |
 | 32 | SHA-256 of everything before |
 
-The building blocks and their use are those of Novrin Vault: password key = PBKDF2-HMAC-SHA512 (NFC, UTF-8), 2,000,000 rounds; a random file key; AES-256-GCM; the bytes before each encrypted piece are its authenticated data. Older copies and safe copies are protected in the same way. Setting, changing or ending the password writes the older copies anew; one that cannot be written anew is named.
+The building blocks and their use are those of Novrin Vault: password key = PBKDF2-HMAC-SHA512 (NFC, UTF-8), 2,000,000 rounds; a random file key; AES-256-GCM; all bytes of the file before an encrypted piece are its authenticated data (0 to 59 for the file key, 0 to 127 for the content). Older copies and safe copies are protected in the same way. Setting, changing or ending the password writes the older copies anew; one that cannot be written anew is named.
 
 What it does not do: whoever knows the Mac account *and* the password, or finds the app open, can read everything. Printed cards, PDFs and CSV files are not protected. **Without the password nobody can open the file.** After a chosen time without use, with ⌘L, on sleep and when the screen locks, the window is covered until the password is typed; the data then still is in the memory of the running app.
 
