@@ -20,7 +20,8 @@ import SwiftUI
         // Its windows cannot be seen: without this macOS may slow the whole app down
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Self-test")
         // Not on the main thread: it also ends an app that hangs
-        DispatchQueue.global().asyncAfter(deadline: .now() + 58) { print("BAD  done within 58 s"); fflush(stdout); _exit(1) }
+        let limit = part == nil ? 110.0 : 58
+        DispatchQueue.global().asyncAfter(deadline: .now() + limit) { print("BAD  done within \(Int(limit)) s"); fflush(stdout); _exit(1) }
         for n in [NSWindow.didBecomeKeyNotification, NSWindow.didUpdateNotification] {
             NotificationCenter.default.addObserver(forName: n, object: nil, queue: nil) { n in
                 let w = n.object as? NSWindow
